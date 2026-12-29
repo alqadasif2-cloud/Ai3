@@ -1,0 +1,120 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Compile UnoChat Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android SDK Platform & Build-Tools
+        run: |
+          set -e
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$SDK_DIR" ]; then
+            echo "ERROR: ANDROID_HOME / ANDROID_SDK_ROOT is not set"
+            exit 1
+          fi
+          echo "Using Android SDK at: $SDK_DIR"
+
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+          AVAILABLE_LIST="$(sdkmanager --list 2>/dev/null || true)"
+
+          PLATFORM_PKG=""
+          for candidate in "platforms;android-37" "platforms;android-37.0" "platforms;android-36"; do
+            if echo "$AVAILABLE_LIST" | grep -Eq "(^|[[:space:]])${candidate}([[:space:]]|\||$)"; then
+              PLATFORM_PKG="$candidate"
+              break
+            fi
+          done
+          if [ -z "$PLATFORM_PKG" ]; then
+            PLATFORM_PKG="platforms;android-37"
+          fi
+
+          BUILD_TOOLS_PKG=""
+          for candidate in "build-tools;37.0.0" "build-tools;36.1.0" "build-tools;36.0.0"; do
+            if echo "$AVAILABLE_LIST" | grep -Eq "(^|[[:space:]])${candidate}([[:space:]]|\||$)"; then
+              BUILD_TOOLS_PKG="$candidate"
+              break
+            fi
+          done
+          if [ -z "$BUILD_TOOLS_PKG" ]; then
+            BUILD_TOOLS_PKG="build-tools;36.0.0"
+          fi
+
+          echo "Installing: platform-tools $PLATFORM_PKG $BUILD_TOOLS_PKG"
+          sdkmanager "platform-tools" "$PLATFORM_PKG" "$BUILD_TOOLS_PKG" || sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Build web assets
+        env:
+          VITE_UNOROUTER_API_KEY: ${{ secrets.VITE_UNOROUTER_API_KEY }}
+          VITE_UNOROUTER_API_KEYS: ${{ secrets.VITE_UNOROUTER_API_KEYS }}
+          VITE_UNOROUTER_BASE_URL: ${{ secrets.VITE_UNOROUTER_BASE_URL }}
+          VITE_UNOROUTER_DEFAULT_MODEL: ${{ secrets.VITE_UNOROUTER_DEFAULT_MODEL }}
+        run: npm run build
+
+      - name: Add and sync Capacitor Android platform
+        run: |
+          set -e
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          node scripts/prepare-android.mjs
+
+      - name: Align Gradle SDK if only API 36 is installed
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ ! -d "$SDK_DIR/platforms/android-37" ] && [ ! -d "$SDK_DIR/platforms/android-37.0" ]; then
+            echo "Android API 37 platform unavailable; checking API 36 fallback"
+            if [ -f "android/variables.gradle" ]; then
+              sed -i 's/compileSdkVersion = 37/compileSdkVersion = 36/g' android/variables.gradle
+              sed -i 's/targetSdkVersion = 37/targetSdkVersion = 36/g' android/variables.gradle
+            fi
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x android/gradlew
+
+      - name: Build Debug APK
+        working-directory: ./android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: UnoChat-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
