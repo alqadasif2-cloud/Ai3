@@ -1,3 +1,4 @@
+import { MANUAL_API_KEYS } from '../config/keys';
 import { ApiKeyEntry, DEFAULT_BASE_URL } from '../types';
 
 interface RawDefaultKeyConfig {
@@ -78,12 +79,23 @@ export function getDefaultApiKeys(): ApiKeyEntry[] {
   const fallbackBaseUrl = normalizeUrl(env.VITE_UNOROUTER_BASE_URL);
   const fallbackModel = env.VITE_UNOROUTER_DEFAULT_MODEL?.trim() || undefined;
 
-  const rawConfigs = parseDefaultKeysEnv(
+  const envConfigs = parseDefaultKeysEnv(
     env.VITE_UNOROUTER_API_KEYS,
     env.VITE_UNOROUTER_API_KEY,
     fallbackBaseUrl,
     fallbackModel
   );
+
+  const manualConfigs: RawDefaultKeyConfig[] = MANUAL_API_KEYS.filter(
+    (item) => typeof item.key === 'string' && item.key.trim().length > 0
+  ).map((item) => ({
+    label: item.label?.trim() || undefined,
+    key: item.key.trim(),
+    baseUrl: item.baseUrl?.trim() || undefined,
+    defaultModel: item.defaultModel?.trim() || undefined,
+  }));
+
+  const rawConfigs = [...envConfigs, ...manualConfigs];
 
   const seen = new Set<string>();
   const entries: ApiKeyEntry[] = [];

@@ -20,7 +20,6 @@ import {
   FileText,
   Gauge,
   Image as ImageIcon,
-  KeyRound,
   Loader2,
   Menu,
   MessageSquarePlus,
@@ -1242,36 +1241,18 @@ export default function App() {
                   كيف أساعدك اليوم؟
                 </h1>
 
-                {!activeKey ? (
-                  <div className="mt-4 max-w-md space-y-4">
-                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      مفاتيح النماذج ثابتة وتُدار تلقائياً مع التحويل الاحتياطي عند توقف أحدها. لم يتم تضمين مفاتيح افتراضية في هذه النسخة بعد.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsModalOpen(true)}
-                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0D8A6B] px-5 text-sm font-medium text-white transition-colors hover:bg-[#0B775C] dark:bg-[#10A37F] dark:hover:bg-[#0E9271] whitespace-nowrap"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                        <span>حالة الاتصال</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-7 grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
-                    {STARTER_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => void handleSend(prompt)}
-                        className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-right text-sm text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-white/8 dark:bg-[#181A1F] dark:text-slate-200 dark:hover:border-white/15 dark:hover:bg-[#1E2128]"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="mt-7 grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => void handleSend(prompt)}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-right text-sm text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-white/8 dark:bg-[#181A1F] dark:text-slate-200 dark:hover:border-white/15 dark:hover:bg-[#1E2128]"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="space-y-7 pb-4">
